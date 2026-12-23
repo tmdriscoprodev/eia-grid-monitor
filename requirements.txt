@@ -1,0 +1,6 @@
+requests>=2.31.0
+pandas>=2.2.0
+numpy>=1.26.0
+gspread>=6.1.0
+google-auth>=2.29.0
+python-dotenv>=1.0.1

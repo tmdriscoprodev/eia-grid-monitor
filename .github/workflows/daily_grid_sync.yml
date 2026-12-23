@@ -1,0 +1,29 @@
+name: Daily EIA-930 Grid Sync
+
+on:
+  schedule:
+    # Runs daily at 10:00 UTC (5:00 AM EST / 6:00 AM EDT)
+    - cron: "0 10 * * *"
+  workflow_dispatch:  # Allows manual test runs from the GitHub Actions tab
+
+jobs:
+  run-etl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run daily 14-day rolling upsert
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_CREDS_JSON: ${{ secrets.GOOGLE_CREDS_JSON }}
+        run: python grid_etl.py --mode daily --lookback-days 14
