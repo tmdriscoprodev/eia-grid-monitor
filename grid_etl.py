@@ -535,6 +535,8 @@ def run_pipeline(
 ) -> None:
     api_key = os.environ["EIA_API_KEY"].strip()
     sheet_id = _parse_sheet_id(os.environ["GOOGLE_SHEET_ID"])
+    fuel_sheet_id = _parse_sheet_id(os.getenv("GOOGLE_FUEL_SHEET_ID", "").strip() or sheet_id)
+    hourly_sheet_id = _parse_sheet_id(os.getenv("GOOGLE_HOURLY_SHEET_ID", "").strip() or sheet_id)
 
     today_utc = datetime.now(timezone.utc).date()
     end_date = today_utc - timedelta(days=1)  # Stop at yesterday UTC (complete day)
@@ -583,13 +585,27 @@ def run_pipeline(
     final_hourly = pd.concat(all_hourly, ignore_index=True) if all_hourly else pd.DataFrame()
 
     client = get_gspread_client()
-    spreadsheet = client.open_by_key(sheet_id)
+    sheets_by_id: dict[str, gspread.Spreadsheet] = {}
+    for sid in {sheet_id, fuel_sheet_id, hourly_sheet_id}:
+        sheets_by_id[sid] = client.open_by_key(sid)
     overwrite = overwrite_all or (mode == "backfill")
 
-    upsert_worksheet(spreadsheet, TAB_SUMMARY, final_summary, ["Date_UTC", "Respondent_Code"], overwrite_all=overwrite)
-    upsert_worksheet(spreadsheet, TAB_FUEL_MIX, final_fuel, ["Date_UTC", "Respondent_Code", "Fuel_Category"], overwrite_all=overwrite)
     upsert_worksheet(
-        spreadsheet,
+        sheets_by_id[sheet_id],
+        TAB_SUMMARY,
+        final_summary,
+        ["Date_UTC", "Respondent_Code"],
+        overwrite_all=overwrite,
+    )
+    upsert_worksheet(
+        sheets_by_id[fuel_sheet_id],
+        TAB_FUEL_MIX,
+        final_fuel,
+        ["Date_UTC", "Respondent_Code", "Fuel_Category"],
+        overwrite_all=overwrite,
+    )
+    upsert_worksheet(
+        sheets_by_id[hourly_sheet_id],
         TAB_HOURLY,
         final_hourly,
         ["Timestamp_UTC", "Respondent_Code"],
